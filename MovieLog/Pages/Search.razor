@@ -1,0 +1,166 @@
+@page "/"
+@using Microsoft.Extensions.Configuration
+@inject HttpClient Http
+@inject IConfiguration Configuration
+
+<PageTitle>MovieLog: Discover</PageTitle>
+
+<h1>Discover films</h1>
+
+<EditForm Model="@form" OnValidSubmit="@HandleSearch">
+    <DataAnnotationsValidator />
+    <div class="form-group">
+        <label for="query" class="control-label">Film title: </label>
+        <InputText id="query" @bind-Value="form.Query" class="form-control"/>
+        <ValidationMessage For="@(() => form.Query)"/>
+    </div>
+    <button type="submit" class="btn btn-primary">Search</button>
+</EditForm>
+
+@if (isLoading)
+{
+    <p>Loading...</p>
+}
+
+@if (errorMessage != "")
+{
+    <div class="alert alert-danger mt-3">@errorMessage</div>
+}
+
+@if (movies.Count > 0)
+{
+    <div class="mt-3 mb-3">
+        <p>@totalResults results. Page @currentPage of @TotalPages</p>
+
+        <label for="sort">Sort this page by: </label>
+        <select id="sort" @bind="sortBy">
+            <option value="@SortOption.Relevance">Relevance</option>
+            <option value="@SortOption.TitleAZ">Title A-Z</option>
+            <option value="@SortOption.YearNewest">Year (newest first)</option>
+            <option value="@SortOption.YearOldest">Year (oldest first)</option>
+        </select>
+    </div>
+
+    <div class="row">
+        @foreach (var movie in GetSortedMovies())
+        {
+            <div class="col-6 col-md-3 mb-4">
+                <div class="card h-100">
+                    @if (movie.HasPoster)
+                    {
+                        <img src="@movie.Poster" class="card-img-top" alt="Poster for @movie.Title" />
+                    }
+                    else
+                    {
+                        <div class="card-img-top bg-secondary text-white text-center" style="height:300px;">No poster</div>
+                    }
+                    <div class="card-body">
+                        <h5 class="card-title">@movie.Title</h5>
+                        <p class="card-text">@movie.Year</p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div>
+        <button class="btn btn-secondary" @onclick="PreviousPage" disabled="@(currentPage <= 1)">Previous</button>
+        <span class="mx-2">Page @currentPage of @TotalPages</span>
+        <button class="btn btn-secondary" @onclick="NextPage" disabled="@(currentPage >= TotalPages)">Next</button>
+    </div>
+}
+
+@code {
+    private SearchForm form = new SearchForm();
+    private List<MovieSummary> movies = new List<MovieSummary>();
+    private SortOption sortBy = SortOption.Relevance;
+
+    private string currentQuery = "";          // the movie that was searched
+    private string errorMessage = "";
+    private bool isLoading = false;
+    private int currentPage = 1;
+    private int totalResults = 0;
+
+    // 10 films per page
+    private int TotalPages => (totalResults + 9) / 10;
+
+    // user pressed Search and the form passed validation
+    private async Task HandleSearch()
+    {
+        currentQuery = form.Query!.Trim();
+        currentPage = 1;
+        await LoadPageAsync();
+    }
+
+    private async Task PreviousPage()
+    {
+        if (currentPage > 1)
+        {
+            currentPage--;
+            await LoadPageAsync();
+        }
+    }
+
+    private async Task NextPage()
+    {
+        if (currentPage < TotalPages)
+        {
+            currentPage++;
+            await LoadPageAsync();
+        }
+    }
+
+    // calls the API and reloads the page
+    private async Task LoadPageAsync()
+    {
+        isLoading = true;
+        errorMessage = "";
+        movies = new List<MovieSummary>();
+
+        try
+        {
+            string apiKey = Configuration["Omdb:ApiKey"] ?? "";
+            string url = "https://www.omdbapi.com/?apikey=" + apiKey
+                + "&s=" + Uri.EscapeDataString(currentQuery) // makes it so "&" in a movie title doesnt break the search
+                + "&type=movie&page=" + currentPage;
+
+            SearchResult? result = await Http.GetFromJsonAsync<SearchResult>(url);
+
+            if (result != null && result.Search != null)
+            {
+                movies = result.Search;
+                totalResults = result.TotalCount;
+            }
+            else
+            {
+                totalResults = 0;
+                errorMessage = "No films found. Try a different or longer title.";
+            }
+        }
+        catch (Exception e)
+        {
+            totalResults = 0;
+            errorMessage = "Something went wrong: " + e.Message;
+        }
+
+        isLoading = false;
+    }
+
+    // returns the films for this page in the order chosen in the dropdown
+    private List<MovieSummary> GetSortedMovies()
+    {
+        if (sortBy == SortOption.TitleAZ)
+        {
+            return movies.OrderBy(m => m.Title).ToList();
+        }
+        if (sortBy == SortOption.YearNewest)
+        {
+            return movies.OrderByDescending(m => m.YearNumber).ToList();
+        }
+        if (sortBy == SortOption.YearOldest)
+        {
+            return movies.OrderBy(m => m.YearNumber).ToList();
+        }
+        return movies;
+    }
+}
