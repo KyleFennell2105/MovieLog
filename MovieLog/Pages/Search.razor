@@ -1,6 +1,7 @@
 @page "/"
 @using Microsoft.Extensions.Configuration
 @inject HttpClient Http
+@inject LogService Log
 @inject IConfiguration Configuration
 
 <PageTitle>MovieLog: Discover</PageTitle>
@@ -58,6 +59,14 @@
                         <h5 class="card-title">@movie.Title</h5>
                         <p class="card-text">@movie.Year</p>
                     </div>
+                    <div class="card-footer">
+                        <button class="btn btn-success btn-sm" @onclick="() => AddToLog(movie, LogStatus.Watched)">Watched</button>
+                        <button class="btn btn-secondary btn-sm" @onclick="() => AddToLog(movie, LogStatus.WantToWatch)">Want to watch</button>
+                        @if (addedId == movie.ImdbID)
+                        {
+                            <p class="text-success mb-0">Saved to your log</p>
+                        }
+                    </div>
                 </div>
             </div>
         }
@@ -80,6 +89,7 @@
     private bool isLoading = false;
     private int currentPage = 1;
     private int totalResults = 0;
+    private string? addedId;
 
     // 10 films per page
     private int TotalPages => (totalResults + 9) / 10;
@@ -108,6 +118,12 @@
             currentPage++;
             await LoadPageAsync();
         }
+    }
+
+private async Task AddToLog(MovieSummary movie, LogStatus status)
+    {
+        await Log.AddAsync(movie, status);
+        addedId = movie.ImdbID;
     }
 
     // calls the API and reloads the page

@@ -16,6 +16,7 @@ namespace MovieLog
             builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 
             builder.Services.AddBlazoredLocalStorage();
+            builder.Services.AddScoped<LogService>();
 
             await builder.Build().RunAsync();
         }
