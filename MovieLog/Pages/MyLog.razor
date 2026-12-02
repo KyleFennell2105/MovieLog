@@ -1,0 +1,78 @@
+@page "/mylog"
+@inject LogService Log
+
+<PageTitle>MovieLog: My Log</PageTitle>
+
+<h1>My Log</h1>
+
+<p>Watched: @WatchedCount Want to watch: @WantToWatchCount</p>
+
+@if (entries.Count == 0)
+{
+    <p>Your log is empty. Find films on the Discover page.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Year</th>
+                <th>Status</th>
+                <th>Rating</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (LogEntry entry in entries)
+            {
+                <tr>
+                    <td>@entry.Title</td>
+                    <td>@entry.Year</td>
+                    <td>@(entry.Status == LogStatus.Watched ? "Watched" : "Want to watch")</td>
+                    <td>
+                        @if (entry.Status == LogStatus.Watched)
+                        {
+                            <select @bind="entry.Rating" @bind:after="SaveRatings">
+                                <option value="">Not rated</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                            </select>
+                        }
+                    </td>
+                    <td>
+                        <button class="btn btn-danger btn-sm" @onclick="() => Remove(entry)">Remove</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<LogEntry> entries = new List<LogEntry>();
+
+    private int WatchedCount => entries.Count(e => e.Status == LogStatus.Watched);
+    private int WantToWatchCount => entries.Count(e => e.Status == LogStatus.WantToWatch);
+
+    // runs once when the page opens
+    protected override async Task OnInitializedAsync()
+    {
+        entries = await Log.GetAllAsync();
+    }
+
+    // saves the list after a rating is changed
+    private async Task SaveRatings()
+    {
+        await Log.SaveAsync(entries);
+    }
+
+    private async Task Remove(LogEntry entry)
+    {
+        entries.Remove(entry);
+        await Log.SaveAsync(entries);
+    }
+}
