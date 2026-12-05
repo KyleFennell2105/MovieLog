@@ -19,6 +19,18 @@ jobs:
         with:
           submodules: true
           lfs: false
+
+      - name: Write OMDb key into app settings
+        run: echo '{"Omdb":{"ApiKey":"${{ secrets.OMDB_API_KEY }}"}}' > MovieLog/wwwroot/appsettings.json
+
+      # install the .NET 10 SDK on the build machine so the tests can run
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Run unit tests
+        run: dotnet test MovieLog.Tests
+
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
